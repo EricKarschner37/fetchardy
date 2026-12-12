@@ -108,8 +108,8 @@ def get_games_root():
 def get_stored_game_ids():
     if not os.path.isdir(get_games_root()):
         return []
-    return sorted(int(filename[:-len(GAME_FILE_EXTENSION)]) for filename in os.listdir(get_games_root())
-                  if GAME_FILENAME_PATTERN.fullmatch(filename))
+    return sorted(int(entry.name[:-len(GAME_FILE_EXTENSION)]) for entry in os.scandir(get_games_root())
+                  if GAME_FILENAME_PATTERN.fullmatch(entry.name) and entry.is_file())
 
 def get_latest_game_id():
     game_ids = get_stored_game_ids()
