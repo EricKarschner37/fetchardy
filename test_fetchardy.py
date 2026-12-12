@@ -42,7 +42,8 @@ def test_random_game_is_a_stored_game(client):
 
 def test_random_game_without_games_is_not_found(client, tmp_path):
     for path in tmp_path.glob('*.json'):
-        path.unlink()
+        if path.is_file():
+            path.unlink()
     assert client.get('/api/games/random').status_code == 404
 
 
