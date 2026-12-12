@@ -107,7 +107,10 @@ def get_stored_game_ids():
     if not os.path.isdir(get_games_root()):
         return []
     return sorted(int(filename[:-len(GAME_FILE_EXTENSION)]) for filename in os.listdir(get_games_root())
-                  if filename.endswith(GAME_FILE_EXTENSION) and filename[:-len(GAME_FILE_EXTENSION)].isdigit())
+                  if is_canonical_game_id(filename[:-len(GAME_FILE_EXTENSION)]) and filename.endswith(GAME_FILE_EXTENSION))
+
+def is_canonical_game_id(value):
+    return value.isdigit() and str(int(value)) == value
 
 def get_latest_game_id():
     game_ids = get_stored_game_ids()
