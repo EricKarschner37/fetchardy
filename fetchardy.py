@@ -99,6 +99,8 @@ def download_game(game_id):
     print(f'finished downloading: {game_id}')
 
 GAME_FILE_EXTENSION = '.json'
+# Canonical ids only, so each listed id maps back to exactly one file.
+GAME_FILENAME_PATTERN = re.compile(r'(?:0|[1-9][0-9]*)\.json')
 
 def get_games_root():
     return os.environ.get('J_GAME_ROOT') or 'games'
@@ -107,10 +109,7 @@ def get_stored_game_ids():
     if not os.path.isdir(get_games_root()):
         return []
     return sorted(int(filename[:-len(GAME_FILE_EXTENSION)]) for filename in os.listdir(get_games_root())
-                  if is_canonical_game_id(filename[:-len(GAME_FILE_EXTENSION)]) and filename.endswith(GAME_FILE_EXTENSION))
-
-def is_canonical_game_id(value):
-    return value.isdigit() and str(int(value)) == value
+                  if GAME_FILENAME_PATTERN.fullmatch(filename))
 
 def get_latest_game_id():
     game_ids = get_stored_game_ids()

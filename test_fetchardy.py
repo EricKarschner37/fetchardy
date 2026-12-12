@@ -16,6 +16,7 @@ def client(tmp_path, monkeypatch):
         (tmp_path / f'{game_id}.json').write_text(json.dumps(GAME))
     (tmp_path / 'notes.txt').write_text('ignored')
     (tmp_path / '0099.json').write_text(json.dumps(GAME))
+    (tmp_path / '2024\u00b2.json').write_text('ignored')
     return fetchardy.app.test_client()
 
 
