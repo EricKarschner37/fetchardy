@@ -58,3 +58,9 @@ def test_allows_only_configured_origins(client, monkeypatch):
 
 def test_latest_game_id_ignores_other_files(client):
     assert fetchardy.get_latest_game_id() == 12
+
+
+def test_missing_games_root_is_empty(client, tmp_path, monkeypatch):
+    monkeypatch.setenv('J_GAME_ROOT', str(tmp_path / 'missing'))
+    assert client.get('/api/games').get_json() == {'game_ids': []}
+    assert client.get('/api/games/random').status_code == 404
