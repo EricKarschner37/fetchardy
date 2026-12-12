@@ -2,8 +2,9 @@
 import requests
 from bs4 import BeautifulSoup
 from ddtrace import tracer
-from flask import Flask, request
+from flask import Flask, abort, jsonify, request
 import csv
+import random
 import sys
 import os
 import json
@@ -91,18 +92,23 @@ def pull_final_from_table(table, name):
 
 @tracer.wrap()
 def download_game(game_id):
-    games_root = os.environ.get('J_GAME_ROOT') or 'games'
     payload = get_game(game_id)
-    out_filename = f'{games_root}/{game_id}.json'
+    out_filename = f'{get_games_root()}/{game_id}.json'
     with open(out_filename, 'w') as out_file:
         json.dump(payload, out_file)
     print(f'finished downloading: {game_id}')
 
 GAME_FILE_EXTENSION = '.json'
 
+def get_games_root():
+    return os.environ.get('J_GAME_ROOT') or 'games'
+
+def get_stored_game_ids():
+    return sorted(int(filename[:-len(GAME_FILE_EXTENSION)]) for filename in os.listdir(get_games_root())
+                  if filename.endswith(GAME_FILE_EXTENSION) and filename[:-len(GAME_FILE_EXTENSION)].isdigit())
+
 def get_latest_game_id():
-    games_root = os.environ.get('J_GAME_ROOT') or 'games'
-    game_ids = [int(filename[:-len(GAME_FILE_EXTENSION)]) for filename in os.listdir(games_root)]
+    game_ids = get_stored_game_ids()
     if len(game_ids) == 0:
         return 0
     return max(game_ids)
@@ -119,6 +125,48 @@ def get_missing_games(count):
 PORT = 80
 
 app = Flask(__name__)
+
+# Comma-separated origins allowed to read stored games from a browser, e.g.
+# `https://practice.example.com,http://localhost:5173`. Defaults to any origin.
+def get_allowed_origin(origin):
+    allowed = [o.strip() for o in (os.environ.get('CORS_ALLOWED_ORIGINS') or '*').split(',') if o.strip()]
+    if '*' in allowed:
+        return '*'
+    return origin if origin in allowed else None
+
+@app.after_request
+def add_cors_headers(response):
+    if request.path.startswith('/api/'):
+        allowed_origin = get_allowed_origin(request.headers.get('Origin'))
+        if allowed_origin:
+            response.headers['Access-Control-Allow-Origin'] = allowed_origin
+            response.headers['Access-Control-Allow-Methods'] = 'GET, OPTIONS'
+            if allowed_origin != '*':
+                response.headers['Vary'] = 'Origin'
+    return response
+
+def stored_game_response(game_id):
+    path = os.path.join(get_games_root(), f'{game_id}{GAME_FILE_EXTENSION}')
+    if not os.path.isfile(path):
+        abort(404)
+    with open(path) as game_file:
+        game = json.load(game_file)
+    return jsonify({'game_id': game_id, **game})
+
+@app.route('/api/games')
+def list_games():
+    return jsonify({'game_ids': get_stored_game_ids()})
+
+@app.route('/api/games/random')
+def random_game():
+    game_ids = get_stored_game_ids()
+    if not game_ids:
+        abort(404)
+    return stored_game_response(random.choice(game_ids))
+
+@app.route('/api/games/<int:game_id>')
+def stored_game(game_id):
+    return stored_game_response(game_id)
 
 @app.route("/<game_id>")
 def start(game_id):
